@@ -2,7 +2,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { register } from 'node:module'
 
-// I moduli di src/ importano senza estensione: il loader minimo aggiunge `.js`.
 register(
   'data:text/javascript,' +
     encodeURIComponent(`
@@ -15,57 +14,55 @@ register(
       }`),
 )
 
-const { saltatiPersi, conScelta } = await import('../src/lib/saltati.js')
-const { statoScheda } = await import('../src/lib/progression.js')
+// Gli allenamenti saltati da recuperare (lib/saltati), dal programma sul calendario.
+const { saltatiDaRecuperare, conScelta, GIORNI_MEMORIA } = await import('../src/lib/saltati.js')
 
-const ORA = new Date('2026-10-14T12:00:00Z').getTime()
-const giorno = (n) => new Date(ORA - n * 86400000).toISOString()
-const g = (id) => ({ id, nome: `Giorno ${id}`, tipo: 'workout', esercizi: [] })
-const scheda = (completamenti, extra = {}) => ({
-  id: 's',
-  giorni: [g('A'), g('B'), g('C'), g('D')],
+const A = { id: 'a', tipo: 'workout', nome: 'A' }
+const B = { id: 'b', tipo: 'workout', nome: 'B' }
+const C = { id: 'c', tipo: 'workout', nome: 'C' }
+// Ottobre 2026: lunedì 5, mercoledì 7, venerdì 9, lunedì 12.
+const il = (g, ore = 18) => new Date(2026, 9, g, ore)
+const fatto = (giornoId, g, extra = {}) => ({ settimana: 1, giornoId, data: il(g).toISOString(), ...extra })
+const scheda = (completamenti) => ({
+  id: 's1',
+  nome: 'Forza',
+  numeroSettimane: 8,
   settimanaCorrente: 1,
-  numeroSettimane: 4,
+  giorniSettimana: [0, 2, 4],
+  giorni: [A, B, C],
   completamenti,
-  ...extra,
-})
-const fatto = (giornoId, n, settimana = 1, x = {}) => ({ giornoId, settimana, data: giorno(n), ...x })
-
-test('salto C, faccio D, ricomincio da A: C è perso e si chiede', () => {
-  const s = scheda([fatto('A', 6), fatto('B', 5), fatto('D', 3), fatto('A', 1)])
-  const p = saltatiPersi(s, ORA)
-  assert.deepEqual(p.map((x) => [x.giorno.id, x.settimana, x.stato]), [['C', 1, null]])
 })
 
-test('ripetere un giorno senza buchi non perde niente', () => {
-  const s = scheda([fatto('A', 3), fatto('B', 2), fatto('A', 1)])
-  assert.deepEqual(saltatiPersi(s, ORA), [])
+test('saltato C venerdì e cominciata la settimana dopo: C è da recuperare', () => {
+  const s = scheda([fatto('a', 5), fatto('b', 7), fatto('a', 12)])
+  const x = saltatiDaRecuperare(s, il(13, 9))
+  assert.deepEqual(x.map((v) => [v.giorno.id, v.settimana]), [['c', 1]])
 })
 
-test('un buco nel giro in corso non è perso: è ancora il da fare', () => {
-  const s = scheda([fatto('A', 3), fatto('B', 2), fatto('D', 1)])
-  assert.deepEqual(saltatiPersi(s, ORA), [])
-  assert.equal(statoScheda(s).giornoCorrente.id, 'C')
+test('lasciato perdere sparisce; ripensato, torna', () => {
+  const s = scheda([fatto('a', 5), fatto('b', 7), fatto('a', 12)])
+  const [c] = saltatiDaRecuperare(s, il(13, 9))
+  const tolto = conScelta(s, c.chiave, 'tolto')
+  assert.deepEqual(saltatiDaRecuperare(tolto, il(13, 9)), [])
+  assert.equal(saltatiDaRecuperare(conScelta(tolto, c.chiave, null), il(13, 9)).length, 1)
 })
 
-test('settimana passata con C saltato: perso; settimana senza niente: nessuno', () => {
-  const s = scheda([fatto('A', 9), fatto('B', 8), fatto('D', 6)], { settimanaCorrente: 2 })
-  assert.deepEqual(saltatiPersi(s, ORA).map((x) => x.giorno.id), ['C'])
-  assert.deepEqual(saltatiPersi(scheda([], { settimanaCorrente: 2 }), ORA), [])
+test('recuperato sparisce', () => {
+  const s = scheda([fatto('a', 5), fatto('b', 7), fatto('a', 12)])
+  const [c] = saltatiDaRecuperare(s, il(13, 9))
+  const r = { ...s, completamenti: [...s.completamenti, fatto('c', 13, { recupera: c.chiave })] }
+  assert.deepEqual(saltatiDaRecuperare(r, il(14, 9)), [])
 })
 
-test('posticipato resta, tolto sparisce, recuperato sparisce', () => {
-  const s = scheda([fatto('A', 6), fatto('B', 5), fatto('D', 3), fatto('A', 1)])
-  const [x] = saltatiPersi(s, ORA)
-  assert.equal(saltatiPersi(conScelta(s, x.chiave, 'posticipato'), ORA)[0].stato, 'posticipato')
-  assert.deepEqual(saltatiPersi(conScelta(s, x.chiave, 'tolto'), ORA), [])
-  const recuperato = { ...s, completamenti: [...s.completamenti, fatto('C', 0, 1, { recupera: x.chiave })] }
-  assert.deepEqual(saltatiPersi(recuperato, ORA), [])
-  // ⚠️ Il recupero non tocca il giro in corso: tocca sempre B.
-  assert.equal(statoScheda(recuperato).giornoCorrente.id, 'B')
+test(`un saltato di più di ${GIORNI_MEMORIA} giorni fa non si ricorda più`, () => {
+  const s = scheda([fatto('a', 5), fatto('b', 7)])
+  assert.equal(saltatiDaRecuperare(s, il(12, 9)).length, 1)
+  const tardi = new Date(2026, 9, 9 + GIORNI_MEMORIA + 1, 9)
+  assert.ok(!saltatiDaRecuperare(s, tardi).some((x) => x.chiave.startsWith('2026-10-09')))
 })
 
-test('un saltato di troppo tempo fa non si ricorda più', () => {
-  const s = scheda([fatto('A', 40), fatto('B', 39), fatto('D', 38), fatto('A', 1)])
-  assert.deepEqual(saltatiPersi(s, ORA), [])
+test('mai cominciata o libera: niente', () => {
+  assert.deepEqual(saltatiDaRecuperare(scheda([]), il(20)), [])
+  assert.deepEqual(saltatiDaRecuperare({ ...scheda([fatto('a', 5)]), libera: true }, il(20)), [])
+  assert.deepEqual(saltatiDaRecuperare(null, il(20)), [])
 })

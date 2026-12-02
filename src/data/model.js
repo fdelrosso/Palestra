@@ -280,6 +280,9 @@ export function conGiorno(scheda, giornoId, fn) {
  *                                         allenamenti (slotSettimana). Assente =
  *                                         nessuno: le app di prima lo ignorano e
  *                                         vedono un allenamento al giorno.
+ * @property {string} [partenza]        'AAAA-MM-GG': il giorno da cui il programma
+ *                                         segue il calendario (lib/pianoScheda,
+ *                                         partenzaDi); vale solo con allenamenti fatti.
  * @property {Giorno[]} giorni
  * @property {Completamento[]} completamenti
  * @property {boolean} libera         true = scheda "contenitore" degli allenamenti
@@ -323,6 +326,7 @@ export function daCapo(scheda) {
     pause: _pa,
     saltati: _s,
     iniziaIl: _i,
+    partenza: _pz,
     ...resto
   } = scheda
   return {

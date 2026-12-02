@@ -2,13 +2,14 @@ import { useState } from 'react'
 import { useStore } from '../store/StoreContext'
 import { navigate, routes } from '../lib/router'
 import { schedaAttiva } from '../data/model'
-import { conModifica, nomeGiornata, numeroGiorno } from '../lib/pianoScheda'
+import { chiaveData, conModifica, nomeGiornata, numeroGiorno } from '../lib/pianoScheda'
 
 // ---------------------------------------------------------------------------
 // Un giorno del PROGRAMMA della scheda, toccato nel calendario (lib/pianoScheda).
 //
 // Dice cosa tocca e porta DRITTO a quell'allenamento (/scheda/:id/giorno/:g);
-// un riposo non porta da nessuna parte. Da oggi in poi il giorno si può
+// un riposo non porta da nessuna parte. Uno saltato si RECUPERA (lib/saltati).
+// Da oggi in poi il giorno si può
 // cambiare: un altro allenamento della scheda, riposo, uno fuori dalla scheda
 // (di un'altra scheda o salvato) o qualcosa fuori dall'app scritto a mano.
 // La modifica si scrive su Scheda.programma (conModifica).
@@ -30,11 +31,9 @@ function valoreDi(voce) {
 }
 
 export default function GiornoProgramma({ data, scheda, piano, onChiudi, children }) {
-  const { schede, aggiornaScheda, iniziaAllenamentoLibero } = useStore()
+  const { schede, sessione, aggiornaScheda, iniziaAllenamentoLibero, iniziaSessione } = useStore()
   const previsto = piano.previsto(data)
   const futuro = numeroGiorno(data) >= numeroGiorno(new Date())
-  const eOggi = numeroGiorno(data) === numeroGiorno(new Date())
-  const recupero = eOggi ? piano.daRecuperare : null
 
   const [cambia, setCambia] = useState(false)
   const [scelta, setScelta] = useState(() => valoreDi(previsto?.modificato))
@@ -48,6 +47,13 @@ export default function GiornoProgramma({ data, scheda, piano, onChiudi, childre
   const libera = schede.find((s) => s.libera)
 
   const vaiA = (schedaId, giornoId) => navigate(routes.giornoScheda(schedaId, giornoId))
+  // Il recupero di un saltato: vale per il suo posto, non per l'allenamento di oggi.
+  // ⚠️ Con un allenamento già aperto non lo si sostituisce: si va al giorno, come prima.
+  const recupera = (g) => {
+    if (sessione) return vaiA(scheda.id, g.id)
+    iniziaSessione(scheda, g, previsto.settimana, { recupera: `${chiaveData(data)}:${g.id}` })
+    navigate(routes.allenamento())
+  }
 
   // Un allenamento fuori dalla scheda: di un'altra scheda si apre lì; uno
   // salvato si rifà come da "Schede e allenamenti" (un giorno nuovo, stessi esercizi).
@@ -111,28 +117,22 @@ export default function GiornoProgramma({ data, scheda, piano, onChiudi, childre
         <div className="cal-recap-scheda">{scheda.nome}</div>
         <p style={{ fontSize: 15, margin: '0 2px 4px', lineHeight: 1.45 }}>{descrizione}</p>
         {previsto?.modificato && <p className="faint" style={{ fontSize: 12.5, margin: '0 2px 4px' }}>Cambiato a mano</p>}
-        {recupero && (previsto?.tipo !== 'workout' || previsto.giorno.id !== recupero.id) && (
-          <p className="muted" style={{ fontSize: 13.5, margin: '0 2px 4px' }}>
-            Hai saltato {recupero.nome}: potresti recuperarlo oggi.
-          </p>
-        )}
 
         <div className="stack" style={{ gap: 8, marginTop: 12 }}>
           {/* Un doppio ha un tasto per allenamento. */}
           {previsto?.tipo === 'workout' &&
             [previsto.giorno, ...(previsto.altri || [])].map((g) => (
-              <button key={g.id} className="btn btn-accent btn-block" onClick={() => vaiA(scheda.id, g.id)}>
+              <button
+                key={g.id}
+                className="btn btn-accent btn-block"
+                onClick={() => (previsto.saltato ? recupera(g) : vaiA(scheda.id, g.id))}
+              >
                 {previsto.saltato ? `Recupera ${g.nome}` : `Apri ${g.nome}`}
               </button>
             ))}
           {previsto?.tipo === 'esterno' && esternoApribile(previsto.modificato) && (
             <button className="btn btn-accent btn-block" onClick={() => apriEsterno(previsto.modificato)}>
               Apri {previsto.nome}
-            </button>
-          )}
-          {recupero && (previsto?.tipo !== 'workout' || previsto.giorno.id !== recupero.id) && (
-            <button className="btn btn-block" onClick={() => vaiA(scheda.id, recupero.id)}>
-              Recupera {recupero.nome}
             </button>
           )}
           {futuro && !cambia && (

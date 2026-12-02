@@ -12847,30 +12847,6 @@ div.chat-scambio-corpo {
   margin-top: 1px;
 }
 
-/* Gli allenamenti saltati e persi, sotto quello di oggi (pages/InizioPage,
-   lib/saltati): un riquadro tenue col bordo giallo dello sforzo, perché è un
-   promemoria e non la cosa da fare adesso. */
-.inizio-saltati {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 12px;
-}
-.inizio-saltato {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
-  border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--sforzo-giallo) 8%, var(--bg-elev));
-  border: 1px solid color-mix(in srgb, var(--sforzo-giallo) 40%, var(--border));
-}
-.inizio-saltato-testo {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.4;
-}
-
 /* ------------------------------------------------------------- notifiche */
 /* Il cuoricino accanto allo username, nel proprio Profilo di Social (UtentePage):
    cerchiato, col numero rosso dei mi piace e commenti nuovi. */

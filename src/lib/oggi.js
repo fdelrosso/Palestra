@@ -108,11 +108,10 @@ export function raccogliCompletamenti(schede) {
  * Cosa c'è da fare oggi. Non naviga: dice COSA, e chi la chiama decide dove
  * portare (la home e il calendario aprono il recap in modi diversi).
  * Con una scheda in corso conta il suo PROGRAMMA (lib/pianoScheda, 41ª): la
- * scheda usata per ultima, cosa tocca oggi, e se se n'è saltato uno lo si
- * propone da recuperare (`messaggioOggi`). `giornoId` c'è quando si può andare
- * dritti a quell'allenamento; senza, c'è da scegliere (un riposo con uno da
- * recuperare, qualcosa fuori dalla scheda) e si apre la scheda. `riposo`: oggi
- * è riposo e non c'è niente da recuperare.
+ * scheda attiva e cosa tocca oggi; i saltati stanno a parte (lib/saltati).
+ * `giornoId` c'è quando si può andare dritti a quell'allenamento (con la sua
+ * `settimana`); senza, c'è da scegliere (qualcosa fuori dalla scheda) e si
+ * apre la scheda. `riposo`: oggi è riposo.
  * @returns {{tipo:'sessione'|'fatto'|'scheda'|'consigliato', titolo:string, sub:string, schedaId?:string, giornoId?:string|null, riposo?:boolean}}
  */
 export function cosaOggi({ schede, sessione, perGiorno, chiaveOggi }) {
@@ -123,13 +122,18 @@ export function cosaOggi({ schede, sessione, perGiorno, chiaveOggi }) {
   if (fatti?.length) {
     // Chi si allena due volte al giorno: dopo il primo si propone il prossimo
     // della scheda (`anche`), senza farlo passare dalla scheda.
+    // Il prossimo: quello che resta di oggi (un doppio), se no il prossimo in programma.
     const inCorso = schedaInCorso(schede)
+    const [a, m, g] = chiaveOggi.split('-').map(Number)
+    const piano = inCorso && pianoScheda(inCorso.scheda, new Date(a, m, g, 12))
+    const dopo = piano?.oggi?.tipo === 'workout' ? piano.oggi : piano?.prossimo
+    const giorno = dopo?.giorno || inCorso?.stato.giornoCorrente
     return {
       tipo: 'fatto',
       titolo: fatti.map((c) => c.nomeGiorno).join(' + '),
       sub: `Fatto: ${fatti.map((c) => c.nomeGiorno).join(' + ')}`,
       anche: inCorso
-        ? { schedaId: inCorso.scheda.id, giornoId: inCorso.stato.giornoCorrente.id, nome: inCorso.stato.giornoCorrente.nome }
+        ? { schedaId: inCorso.scheda.id, giornoId: giorno.id, nome: giorno.nome, settimana: dopo?.settimana || inCorso.stato.settimana }
         : null,
     }
   }
@@ -138,23 +142,33 @@ export function cosaOggi({ schede, sessione, perGiorno, chiaveOggi }) {
     const { scheda, stato } = corrente
     const [a, m, g] = chiaveOggi.split('-').map(Number)
     const piano = pianoScheda(scheda, new Date(a, m, g, 12))
+    // Passato l'ultimo giorno in programma la scheda è finita, anche con
+    // qualche saltato (quelli restano da recuperare, lib/saltati).
+    if (piano?.finita) {
+      return { tipo: 'finita', titolo: scheda.nome, sub: 'Hai finito la scheda: scegli la prossima', schedaId: scheda.id }
+    }
     const oggiP = piano?.oggi
-    const recupero = piano?.daRecuperare
-    let giornoId = null
-    if (oggiP?.tipo === 'workout' && (!recupero || recupero.id === oggiP.giorno.id)) giornoId = oggiP.giorno.id
-    else if (!oggiP) giornoId = stato.giornoCorrente.id
+    const allenamento = oggiP?.tipo === 'workout' ? oggiP : null
+    const giornoId = allenamento ? allenamento.giorno.id : !oggiP ? stato.giornoCorrente.id : null
     // Non ancora cominciata (Scheda.iniziaIl): come un riposo, si può guardare
     // la scheda o allenarsi lo stesso, e si dice quando parte.
     const daIniziare = piano?.daIniziare
-    const riposo = !!daIniziare || (oggiP?.tipo === 'rest' && !recupero)
+    const riposo = !!daIniziare || oggiP?.tipo === 'rest'
     return {
       tipo: 'scheda',
-      // Da fare è il giorno corrente (anche quando è uno saltato da
-      // recuperare); di diverso c'è solo il riposo, e qualcosa fuori scheda.
-      titolo: daIniziare ? scheda.nome : riposo ? 'Riposo' : oggiP?.tipo === 'esterno' ? oggiP.nome : stato.giornoCorrente.nome,
+      // Da fare è quello in programma OGGI (lib/pianoScheda): i saltati hanno
+      // il loro elenco. Di diverso c'è il riposo, e qualcosa fuori scheda.
+      titolo: daIniziare
+        ? scheda.nome
+        : riposo
+          ? 'Riposo'
+          : oggiP?.tipo === 'esterno'
+            ? oggiP.nome
+            : (allenamento?.giorno || stato.giornoCorrente).nome,
       sub: messaggioOggi(scheda, stato, piano) || `${stato.giornoCorrente.nome} · Sett ${stato.settimana} · ${scheda.nome}`,
       schedaId: scheda.id,
       giornoId,
+      settimana: allenamento?.settimana || piano?.settimana || stato.settimana,
       riposo,
       // Nel riposo la card dice solo il prossimo: quale e quando.
       prossimo: daIniziare
