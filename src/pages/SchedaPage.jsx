@@ -11,7 +11,7 @@ import {
   avanzaSeFinita,
 } from '../lib/progression'
 import { conGiorno, nuovoEsercizio, nuovoId, riprendi, schemaVuoto, termina } from '../data/model'
-import { GRUPPI, gruppoDi } from '../lib/muscoli'
+import { GRUPPI } from '../lib/muscoli'
 import { esci, navigate, goBack, routes } from '../lib/router'
 import { formatSec } from '../lib/parseRecupero'
 import { quandoBreve } from '../lib/format'
@@ -24,8 +24,9 @@ import { GiornoEditor } from '../components/GiornoEditor'
 import CondividiConAmici from '../components/CondividiConAmici'
 import EsportaScheda from '../components/EsportaScheda'
 import CorpoAllenato from '../components/CorpoAllenato'
+import IconaGiorno, { gruppiDelGiorno } from '../components/IconaGiorno'
 import { TIPO_CONDIVISIONE } from '../lib/condivisioni'
-import { IconArchivio, IconBack, IconCheck, IconChevron, IconEdit, IconBed, IconDumbbell, IconShare, IconTrash } from '../components/icons'
+import { IconArchivio, IconBack, IconCheck, IconChevron, IconEdit, IconBed, IconShare, IconTrash } from '../components/icons'
 import CollegaAlPt from '../components/CollegaAlPt'
 import ScadenzaScheda from '../components/ScadenzaScheda'
 import AllungaScheda from '../components/AllungaScheda'
@@ -215,14 +216,6 @@ export default function SchedaPage({ id, giorno: giornoDaAprire = null }) {
   // tocca ciascuno: la figura accanto al giorno li accende (CorpoAllenato), più
   // forte il più lavorato. Prima era un pallino colorato per esercizio con la
   // legenda dei colori sopra: andava letta, il corpo si capisce e basta.
-  const gruppiDelGiorno = (g) => {
-    const conta = new Map()
-    for (const e of g.esercizi) {
-      const gr = gruppoDi(e.gruppo)
-      if (gr) conta.set(gr.id, { gr, n: (conta.get(gr.id)?.n || 0) + 1 })
-    }
-    return [...conta.values()].sort((a, b) => b.n - a.n)
-  }
   // La legenda dei colori della figura: solo i gruppi che la scheda usa, nell'ordine
   // di lib/muscoli (lo stesso in ogni scheda, così un colore si impara una volta).
   const gruppiUsati = GRUPPI.filter((gr) =>
@@ -492,14 +485,7 @@ export default function SchedaPage({ id, giorno: giornoDaAprire = null }) {
           const gruppiG = gruppiDelGiorno(g)
           return (
             <button key={g.id} className={'day-row' + (isOggi ? ' current' : '') + presaCls} onClick={scegli} {...presa}>
-              {/* Il riquadro: un manubrio del colore del gruppo più lavorato quel
-                  giorno (lo stesso della figura accanto). Il nome non ci stava. */}
-              <div
-                className={'day-dot' + (done ? ' done' : isOggi ? ' current' : '') + (gruppiG[0] ? ' tinto' : '')}
-                style={gruppiG[0] ? { '--g': gruppiG[0].gr.colore } : undefined}
-              >
-                {done ? <IconCheck width={18} height={18} /> : <IconDumbbell width={18} height={18} />}
-              </div>
+              <IconaGiorno giorno={g} gruppi={gruppiG} fatto={done} corrente={isOggi} />
               <div className="grow">
                 <div className="titolo">{g.nome}</div>
                 <div className="day-row-bottom">

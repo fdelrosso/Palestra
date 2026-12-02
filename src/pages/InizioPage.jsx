@@ -22,9 +22,10 @@ import CardAppAndroid from '../components/CardAppAndroid'
 import CardAppIphone from '../components/CardAppIphone'
 import CardRecapMese from '../components/CardRecapMese'
 import { RECAP_MESE_VISIBILE } from '../lib/recapMese'
-import TastoConferma from '../components/TastoConferma'
+import IconaGiorno from '../components/IconaGiorno'
+import EserciziGiorno from '../components/EserciziGiorno'
 import StradeInizio from '../components/StradeInizio'
-import { IconCheck, IconChevron, IconClose, IconEdit } from '../components/icons'
+import { IconBack, IconCheck, IconChevron, IconClose, IconEdit } from '../components/icons'
 
 // ---------------------------------------------------------------------------
 // La HOME: la prima cosa dopo l'accesso.
@@ -239,9 +240,18 @@ export default function InizioPage() {
   const schedaSaltati = useMemo(() => schedaAttivaOra(schede), [schede])
   const saltati = useMemo(() => saltatiDaRecuperare(schedaSaltati), [schedaSaltati])
   const [recuperi, setRecuperi] = useState(false)
+  const [togli, setTogli] = useState(null)
+  // Il saltato aperto nel foglio per vedere com'è, prima di recuperarlo.
+  const [aperto, setAperto] = useState(null)
+  const xAperto = saltati.find((x) => x.chiave === aperto)
+  const chiudiRecuperi = () => {
+    setRecuperi(false)
+    setAperto(null)
+    setTogli(null)
+  }
   const lasciaPerdere = (x) => aggiornaScheda(conScelta(schedaSaltati, x.chiave, 'tolto'))
   const recupera = (x) => {
-    setRecuperi(false)
+    chiudiRecuperi()
     iniziaSessione(schedaSaltati, x.giorno, x.settimana, { recupera: x.chiave })
     navigate(routes.allenamento())
   }
@@ -475,12 +485,41 @@ export default function InizioPage() {
       )}
       {recuperi &&
         createPortal(
-          <div className="foglio-backdrop" onClick={() => setRecuperi(false)}>
+          <div className="foglio-backdrop" onClick={chiudiRecuperi}>
             <div className="foglio" role="dialog" aria-label="Allenamenti da recuperare" onClick={(e) => e.stopPropagation()}>
               <div className="foglio-maniglia" aria-hidden="true" />
+              {xAperto ? (
+                // Il giorno aperto: com'è, in sola lettura come nella Scheda, e
+                // in fondo il tasto per recuperarlo.
+                <>
+                  <div className="row" style={{ gap: 10, marginBottom: 12 }}>
+                    <button className="icon-btn" aria-label="Torna all’elenco" onClick={() => setAperto(null)}>
+                      <IconBack />
+                    </button>
+                    <IconaGiorno giorno={xAperto.giorno} />
+                    <div className="grow" style={{ minWidth: 0 }}>
+                      <span className="menu-voce-nome">
+                        {xAperto.giorno.nome} <span className="recupero-sett">· settimana {xAperto.settimana}</span>
+                      </span>
+                      <span className="menu-voce-desc">Saltato {GIORNO_SALTATO.format(xAperto.data)}</span>
+                    </div>
+                    <button className="icon-btn" aria-label="Chiudi" onClick={chiudiRecuperi}>
+                      <IconClose />
+                    </button>
+                  </div>
+                  <EserciziGiorno giorno={xAperto.giorno} settimana={xAperto.settimana} />
+                  <div className="recupero-cta">
+                    <button className="inizio-cta inizio-largo" onClick={() => recupera(xAperto)}>
+                      Recupera {xAperto.giorno.nome}
+                      <IconChevron width={18} height={18} />
+                    </button>
+                  </div>
+                </>
+              ) : (
+              <>
               <div className="row" style={{ justifyContent: 'space-between', marginBottom: 6 }}>
                 <h3>Allenamenti da recuperare</h3>
-                <button className="icon-btn" aria-label="Chiudi" onClick={() => setRecuperi(false)}>
+                <button className="icon-btn" aria-label="Chiudi" onClick={chiudiRecuperi}>
                   <IconClose />
                 </button>
               </div>
@@ -490,26 +529,51 @@ export default function InizioPage() {
               <div className="stack" style={{ gap: 8 }}>
                 {saltati.length === 0 && <p className="muted">Niente da recuperare.</p>}
                 {saltati.map((x) => (
-                  <div key={x.chiave}>
-                    <button className="menu-voce" onClick={() => recupera(x)}>
-                      <span className="grow" style={{ minWidth: 0 }}>
-                        <span className="menu-voce-nome">{x.giorno.nome}</span>
-                        <span className="menu-voce-desc">
-                          Saltato {GIORNO_SALTATO.format(x.data)} · settimana {x.settimana}
+                  <div key={x.chiave} className="recupero">
+                    {togli === x.chiave ? (
+                      // "Lascialo perdere" chiede conferma dentro la riga stessa.
+                      <>
+                        <span className="grow recupero-domanda">
+                          Togli {x.giorno.nome} dall’elenco? Nel calendario resta saltato.
                         </span>
-                      </span>
-                      <IconChevron className="faint" />
-                    </button>
-                    <TastoConferma
-                      etichetta="Lascialo perdere"
-                      domanda={`Tolgo ${x.giorno.nome} di ${GIORNO_SALTATO.format(x.data)} dall’elenco? Nel calendario resta saltato.`}
-                      si="Sì, lascia perdere"
-                      className="btn btn-ghost btn-sm btn-block"
-                      onConferma={() => lasciaPerdere(x)}
-                    />
+                        <button className="btn btn-sm" onClick={() => setTogli(null)} autoFocus>
+                          No
+                        </button>
+                        <button
+                          className="btn btn-sm btn-danger-pieno"
+                          onClick={() => {
+                            setTogli(null)
+                            lasciaPerdere(x)
+                          }}
+                        >
+                          Togli
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button className="recupero-voce" onClick={() => setAperto(x.chiave)}>
+                          <IconaGiorno giorno={x.giorno} />
+                          <span className="grow" style={{ minWidth: 0 }}>
+                            <span className="menu-voce-nome">
+                              {x.giorno.nome} <span className="recupero-sett">· settimana {x.settimana}</span>
+                            </span>
+                            <span className="menu-voce-desc">Saltato {GIORNO_SALTATO.format(x.data)}</span>
+                          </span>
+                        </button>
+                        <button
+                          className="recupero-x"
+                          aria-label={`Lascia perdere ${x.giorno.nome} di ${GIORNO_SALTATO.format(x.data)}`}
+                          onClick={() => setTogli(x.chiave)}
+                        >
+                          <IconClose width={16} height={16} />
+                        </button>
+                      </>
+                    )}
                   </div>
                 ))}
               </div>
+              </>
+              )}
             </div>
           </div>,
           document.body,

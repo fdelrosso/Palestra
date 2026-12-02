@@ -9708,6 +9708,70 @@ button.commento-foto {
   font-weight: 800;
   line-height: 22px;
 }
+/* Le voci del foglio "Allenamenti da recuperare": una card con dentro il
+   giorno (riquadro come nella Scheda, si tocca per recuperarlo) e un tasto
+   tondo ✕ per lasciarlo perdere. La conferma resta nella stessa card, alta
+   uguale. ⚠️ Niente .icon-btn per la ✕: il suo :active usa transform. */
+.recupero {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 68px;
+  padding-right: 12px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-elev);
+  border: 1px solid var(--bordo-card);
+  box-shadow: var(--ombra-card);
+}
+.recupero-voce {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 4px 12px 14px;
+  text-align: left;
+  background: none;
+  border: 0;
+  color: inherit;
+}
+.recupero-voce:active {
+  opacity: 0.7;
+}
+.recupero-sett {
+  font-weight: 500;
+  color: var(--muted);
+}
+.recupero-x {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--bg-elev-2);
+  border: 1px solid var(--bordo-card);
+  color: var(--muted);
+}
+.recupero-x:active {
+  background: color-mix(in srgb, var(--danger, #e5484d) 20%, var(--bg-elev-2));
+  color: var(--text);
+}
+/* Il tasto "Recupera" del giorno aperto resta in fondo al foglio mentre
+   si scorrono gli esercizi. */
+.recupero-cta {
+  position: sticky;
+  bottom: 0;
+  margin: 14px -18px calc(-22px - var(--safe-bottom));
+  padding: 12px 18px calc(16px + var(--safe-bottom));
+  background: var(--bg-elev);
+  border-top: 1px solid var(--bordo-card);
+}
+.recupero-domanda {
+  padding-left: 16px;
+  font-size: 13.5px;
+  line-height: 1.35;
+}
 .inizio-libero {
   display: flex;
   align-items: center;
