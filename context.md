@@ -15,7 +15,16 @@
 > | [docs/roadmap.md](docs/roadmap.md) | cosa viene dopo, e cosa si è deciso di non fare adesso |
 > | [docs/risposte-utente.md](docs/risposte-utente.md) | l'utente ha già chiesto qualcosa di simile: la risposta deve tornare **uguale** |
 >
-> Ultimo aggiornamento: 2026-11-26 (182ª tornata, `ospite` su `main` su richiesta dell'utente:
+> Ultimo aggiornamento: 2026-12-02 (183ª tornata, `ospite` su `main` su richiesta dell'utente:
+> **il programma della scheda segue il calendario** — oggi la Home propone l'allenamento in
+> programma OGGI; quelli passati e non fatti vanno in **"Allenamenti da recuperare (N)"** (tasto
+> blu fra "Inizia allenamento" e "Fai un allenamento diverso", elenco in un foglio, "Lascialo
+> perdere" su ognuno, ultimi 21 giorni). Prima, saltato l'ultimo giorno di una settimana, la
+> settimana non si chiudeva mai e la Home riproponeva quello per sempre. Alla prima apertura la
+> scheda attiva scrive `Scheda.partenza` e la settimana di oggi (⚠️ una scheda ferma da tempo
+> salta avanti). Niente database, niente APK).
+>
+> Prima, 182ª tornata (2026-11-26), `ospite` su `main` su richiesta dell'utente:
 > **guardare l'app senza account** — "Esplora senza account" è il primo tasto del benvenuto: si
 > entra nell'app vera con l'atleta d'esempio Marco (data/ospite), in sola lettura (ogni azione
 > apre "Crea un account"), e nel **feed vero** (allenamenti pubblici di account pubblici,
@@ -625,6 +634,7 @@ settimanale, diario, preferenze) · privacy, termini e consensi · riscaldamento
 giorno · scheda e progressi (pesi e pallini di ogni settimana) in PDF o Excel.
 
 **Le ultime tornate** (per esteso in docs/storico.md):
+- **183ª** (2026-12-02, `ospite` → `main`): programma sul calendario. lib/pianoScheda `calendario()` (interno: giorno per giorno da `partenzaDi`, posti `{ n, giorno, giro, chiave 'AAAA-MM-GG:<giornoId>', fatto }`, ogni completamento al primo posto libero del suo giorno nel giro della sua data, o nel giro dopo se il suo è finito; `recupera` = chiave), `pianoScheda` → `oggi`, `settimana`, `saltati`, `finita` (via `daRecuperare`), `storicoProgramma` rifatto sopra, `allineaAlCalendario` (StoreContext al caricamento, solo `schedaAttivaOra`), `conSettimana` (SchedaPage). lib/saltati `saltatiDaRecuperare`. lib/oggi `cosaOggi` dà `settimana` e `anche.settimana`, `finita` anche a calendario passato. InizioPage `.inizio-recuperi` + foglio; GiornoProgramma: "Recupera" fa un recupero vero. Prove: tests/pianoScheda, saltati, oggi.
 - **182ª** (2026-11-26, `ospite` → `main`): modalità ospite. `lib/ospite` (flag `palestra:ospite` in sessionStorage, `useOspite`, `ROTTE_OSPITE`/`rottaPerOspite`, `chiediAccount` → evento → `FoglioAccount`, `soloLettura`, `valoreStoreOspite`), `data/ospite` (`costruisciEsempio(oggi)`: Marco, 2 schede, 5 settimane lun/mer/ven, dieta, id `ospite-N` stabili), `components/Ospite` (AccountOspite/StoreOspite coi context veri esportati, BarraOspite, PaginaChiusa, FoglioAccount), `App.jsx` `AppOspite` prima di UserGate (+ `GuideOspite`: giro e mini-guide solo da Guida, senza salvare), `pages/FeedOspite` + `lib/feedOspite`/`feedOspiteRighe`. Profilo di Social: UtentePage con `ospite` usa utenteCorrente senza server. Migrazioni `20261125120000_feed_ospite` e `20261126120000_palestra_nascosta_senza_account` (già in produzione). Prove: tests/ospite.test.js. Per tutti: `.barra-fondo` (BarraBasso), `useSchedaSopraBarra` ferma rotella e dito, `.inizio-oggi-titolo` / "Prossimo" sotto.
 - **181ª** (2026-11-25, `google-oauth` → `main`): `accediConGoogle` in AccountContext: web `signInWithOAuth` (segno `palestra:google` in sessionStorage → `leggiLinkEmail(…, { daGoogle })` scopo `'google'`; ok = `daLink` null, errore = ConfermaEmail con le sue parole), app `lib/googleNativo` (@capgo/capacitor-social-login, solo provider Google in capacitor.config; `isPluginAvailable('SocialLogin')`; ID token + nonce SHA-256 → `signInWithIdToken`). `profiloDaCompletare` (`app_metadata.provider === 'google'` e niente `ruolo` nei metadati) → `<UserGate google />`: la creazione senza email e password, nome/cognome da `full_name`, `completaConGoogle` scrive `profili` poi i metadati (`benvenuto_da_fare` → `accogli`). Benvenuto prop `tastoGoogle`. ProfiloPage elimina: `senzaPassword` (`providers` senza `'email'`) → `mandaCodiceConferma` (`signInWithOtp`, `shouldCreateUser: false`) + `verificaCodiceConferma` (`verifyOtp` type `email`). APK 6 (`versionCode 6` / `1.4` e `VERSIONE_APK = 6`) sul branch `apk-6`, da portare su `main` solo dopo aver caricato `ProgettoPalestra-6.apk`.
 - **180ª** (2026-11-25, `pippo` su `main`): WorkoutSession `applicaSchema` con "per sempre": se l'esercizio in scheda ha `variaPerSettimana`, `aggiornaSchemaEsercizio` da `sessione.settimana` fino a `settimane.length` (prima solo quella di oggi), come `ModalePeso`. `ModaleModifica` riceve `settimana` solo se l'esercizio varia per settimana; il tasto dice "(dalla settimana N)". Le settimane dopo vengono sovrascritte: la progressione del PT su quell'esercizio si perde (voluto dall'utente).
@@ -1830,22 +1840,27 @@ spostato un componente → hard reload e/o riavvio del dev server.
 - `lib/pianoScheda.js` — il PROGRAMMA della scheda sul calendario: `schedaAttivaOra` (46ª: quella
   con `attiva:true`; scelta e poi archiviata = nessuna, MAI una sostituta di nascosto; mai scelta,
   gli account di prima = la usata per ultima; può essere finita, e lib/oggi lo dice) ·
-  schedaInCorso (l'attiva, se ha ancora un allenamento da fare), pianoScheda → `previsto(data)` (workout/rest/esterno, saltato, modificato, `altri` nei giorni ×2),
-  daRecuperare, prossimo · messaggioOggi (la riga della card) · conModifica (Scheda.programma).
+  schedaInCorso (l'attiva, se ha ancora un allenamento da fare), pianoScheda → `previsto(data)` (workout/rest/esterno/pausa, saltato, modificato, `altri` nei giorni ×2, `settimana`, `chiave`),
+  `oggi`, `prossimo`, `settimana`, `saltati`, `finita` · messaggioOggi (la riga della card) · conModifica (Scheda.programma).
+  **183ª: SEGUE IL CALENDARIO** da `Scheda.partenza` (`partenzaDi`: senza allenamenti oggi o
+  `iniziaIl`; le schede di prima contano all'indietro dalla `settimanaCorrente`). Ogni giorno ha
+  i suoi posti; un allenamento fatto va al primo posto libero dello stesso giorno della scheda nel
+  GIRO della sua data (prima = anticipato, dopo = ritardo; giro finito = si comincia il dopo), un
+  recupero al posto della sua `recupera`. Passato e non fatto = saltato, in `saltati`
+  (lib/saltati). `allineaAlCalendario` (al caricamento, solo la scheda attiva) scrive `partenza`,
+  `settimanaCorrente` e la settimana degli allenamenti del giro di oggi; `conSettimana` = "riparti
+  dalla N" da oggi.
   130ª: **pause** (`Scheda.pause`, `inPausa`/`conPausa`/`senzaPausa`): il programma si ferma,
   niente saltati, al ritorno riprende. **Anticipo** (solo coi chip): un allenamento fatto in un
   giorno di riposo senza niente da recuperare prende il posto del prossimo giorno coi chip, che
   resta libero (`anticipato`, `fattoIl`). **`storicoProgramma`**: la STORIA dei giorni passati,
-  rigiocando gli allenamenti (per ogni buco, pianoScheda della scheda com'era): 'saltato',
-  'recuperabile' (della settimana in corso, lun-dom), 'ritardo' (rifatto nello stesso giro E nella
-  stessa settimana, o recuperato), 'anticipato', 'pausa'. Non si salva: ⚠️ cambiando chip o
+  dallo stesso calendario: 'saltato' (o recuperato in un giro dopo), 'recuperabile' (del giro di
+  oggi), 'ritardo' (fatto più tardi nello stesso giro), 'anticipato', 'pausa'. Non si salva: ⚠️ cambiando chip o
   programma cambia anche lei. `giornataDelCalendario`: come appare un giorno, per il calendario e
   per la settimana della Home (lib/oggi `settimanaDi`). Il PT la vede nella scheda dell'atleta
   (AtletiPage `Mancati`), con gli allenamenti che vede lui.
   Con i chip "Giorni di allenamento" gli allenamenti cadono in ordine lì; senza, vale l'elenco dei
-  giorni coi Rest. ⚠️ Riparte dall'ULTIMO allenamento fatto (il giorno dopo tocca
-  `giornoCorrente`): chi si allena in un altro giorno non resta sfasato. Saltato = un allenamento in
-  programma fra l'ultimo fatto e oggi. Mai cominciata = parte oggi, niente saltato. Finisce con le
+  giorni coi Rest, uno al giorno dalla partenza. Mai cominciata = parte oggi, niente saltato. Finisce con le
   settimane della scheda. Un giorno cambiato a mano: l'allenamento che c'era scivola al prossimo
   giorno buono, uno della scheda messo a mano non si ripete. Pannello: `components/GiornoProgramma`.
 - `lib/excel.js` — un .xlsx scritto a mano (XML + ZIP senza compressione), niente librerie. STILI
@@ -2199,9 +2214,10 @@ spostato un componente → hard reload e/o riavvio del dev server.
 - `components/Scambiati.jsx` — dalla 60ª `BollaScambio` e `ModaleScambio`: quello che ci si manda
   dentro la chat (ChatPage), APERTO; dal modale una scheda si salva fra le proprie o sul
   dispositivo. `lib/scambi.js` mette in fila condivisioni ed effimeri coi messaggi (`scambiCon`).
-- `lib/saltati.js` (60ª) — gli allenamenti saltati e persi e la scelta (`Scheda.saltati`):
-  posticipato (resta in Home, farlo è un recupero: `recupera` sul completamento, ignorato da
-  giroInCorso) o tolto. Prove: tests/saltati.test.js.
+- `lib/saltati.js` (60ª, rifatto 183ª) — `saltatiDaRecuperare`: i `saltati` di pianoScheda degli
+  ultimi 21 giorni, meno quelli lasciati perdere (`Scheda.saltati[chiave].stato === 'tolto'`,
+  `conScelta`). Farlo è un recupero: `recupera` = la chiave sul completamento, ignorato da
+  giroInCorso. Home: "Allenamenti da recuperare". Prove: tests/saltati.test.js.
 - `lib/notifiche.js` + `hooks/useNotificheNuove.js` + `pages/NotifichePage.jsx` (60ª) — mi piace e
   commenti raggruppati per post dal database (`notifiche_interazioni`), "da vedere" dopo l'ultima
   apertura (`notifiche_lette`): il numero rosso sulla voce Profilo della barra.

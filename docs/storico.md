@@ -8,6 +8,24 @@
 
 ---
 
+**Tornata 183ª** (2026-12-02, `ospite` su `main` su richiesta dell'utente — 809 test verdi, lint
+come prima, build ok. Niente database, niente APK.)
+**Il programma della scheda segue il calendario.** Il caso dell'utente: saltato l'ultimo giorno
+della settimana e già fatto il primo di quella dopo, la Home gli riproponeva ancora l'ultimo
+della settimana prima. Perché: `settimanaCorrente` andava avanti solo a settimana COMPLETA, il
+primo della settimana nuova finiva segnato nella vecchia come "ripetizione senza buchi"
+(giroInCorso), e il programma ripartiva dall'ultimo fatto col primo non fatto. Decisioni
+dell'utente: oggi si propone quello in programma oggi, e i saltati stanno in un tasto a parte,
+"Allenamenti da recuperare", fra "Inizia allenamento" e "Fai un allenamento diverso"; senza chip
+l'elenco dei giorni parte dalla data d'inizio; 21 giorni di memoria e "Lascialo perdere" su
+ognuno; la settimana si conta dalle date. Scelto un giorno di partenza salvato
+(`Scheda.partenza`) invece di ricalcolarlo ogni volta; per le schede di prima si conta
+all'indietro dal primo allenamento della settimana in corso, così la settimana di oggi non
+salta (se non quando la scheda era ferma da settimane: lì va avanti, voluto). Al caricamento si
+allinea solo la scheda attiva: le altre ferme da mesi sarebbero finite a fine scheda. Le scelte
+"Più avanti" di prima non trovano più niente (chiavi nuove); i segni rossi prima della partenza
+nel calendario spariscono. Il tasto dei recuperi, provato giallo, è nel blu dell'app.
+
 **Tornata 182ª** (2026-11-26, `ospite` su `main` su richiesta dell'utente — 805 test verdi, lint
 come prima; il database già applicato in produzione il 26/11 su richiesta dell'utente, provato
 come `anon`.)
