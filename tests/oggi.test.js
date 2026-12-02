@@ -37,13 +37,18 @@ test('fatto oggi viene PRIMA della scheda in corso', () => {
   assert.equal(o.tipo, 'fatto')
   assert.equal(o.titolo, 'Petto')
   // Si può fare anche il prossimo, lo stesso giorno.
-  assert.deepEqual(o.anche, { schedaId: 's1', giornoId: 'b', nome: 'Gambe' })
+  assert.deepEqual(o.anche, { schedaId: 's1', giornoId: 'b', nome: 'Gambe', settimana: 1 })
 })
 
-test('con una scheda in corso: il suo prossimo giorno', () => {
+test('con una scheda in corso: quello in programma oggi, non il primo non fatto', () => {
+  // Senza chip e senza riposi un allenamento al giorno: Petto lunedì, Gambe
+  // martedì (saltato), mercoledì di nuovo Petto, della settimana 2.
   const s = scheda([{ data: new Date(2026, 9, 5, 18).toISOString(), giornoId: 'a', settimana: 1 }])
   const o = chiedi([s])
-  assert.deepEqual([o.tipo, o.titolo, o.schedaId], ['scheda', 'Gambe', 's1'])
+  assert.deepEqual([o.tipo, o.titolo, o.schedaId, o.giornoId, o.settimana], ['scheda', 'Petto', 's1', 'a', 2])
+  // Il giorno dopo il primo: Gambe, della settimana 1.
+  const ieri = chiedi([s], null, new Date(2026, 9, 6, 12))
+  assert.deepEqual([ieri.titolo, ieri.settimana], ['Gambe', 1])
 })
 
 test('senza schede: il consigliato', () => {

@@ -9,7 +9,7 @@ import { aTempo, caricoDellaFase, fasiDi, formatDurata, formattaCarico, serieRip
 import { conPesoUltimaVolta, consiglioCarico, storicoCarichi, versoConsiglio } from '../lib/carico'
 import { chiaveDiOggi, classeGiorno, cosaOggi, raccogliCompletamenti, settimanaDi } from '../lib/oggi'
 import { pianoScheda, schedaAttivaOra, schedaInCorso, storicoProgramma } from '../lib/pianoScheda'
-import { conScelta, saltatiPersi } from '../lib/saltati'
+import { conScelta, saltatiDaRecuperare } from '../lib/saltati'
 import { ceAvvisoPt } from '../lib/pt'
 import { dataDiOggi, saluto } from '../lib/saluto'
 import { diRiscaldamento, riscaldamentoInTesta, vociDi } from '../lib/preparazione'
@@ -46,6 +46,7 @@ import { IconCheck, IconChevron, IconClose, IconEdit } from '../components/icons
 // ---------------------------------------------------------------------------
 
 const GIORNI_LETTERA = ['L', 'M', 'M', 'G', 'V', 'S', 'D']
+const GIORNO_SALTATO = new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })
 
 // Da chiaveGiorno ('AAAA-M-G', mese da 0, lib/oggi) a 'AAAA-MM-GG', come gli
 // appuntamenti.
@@ -139,12 +140,15 @@ export default function InizioPage() {
     // Oggi un allenamento messo a mano nel calendario al posto di quello
     // della scheda (Scheda.programma: uno salvato, o di un'altra scheda): si
     // fa LUI, non il giorno corrente della scheda.
-    const voce = sc && pianoScheda(sc)?.oggi?.modificato
+    const piano = sc && pianoScheda(sc)
+    const voce = piano?.oggi?.modificato
     if (voce?.tipo === 'allenamento') {
       const altra = schede.find((s) => s.id === voce.schedaId)
       const g = altra?.giorni.find((x) => x.id === voce.giornoId)
       if (g) return { scheda: altra, giorno: g, settimana: altra.libera ? 1 : statoScheda(altra).settimana }
     }
+    // Quello in programma oggi (lib/pianoScheda), con la settimana del suo giro.
+    if (piano?.oggi?.tipo === 'workout') return { scheda: sc, giorno: piano.oggi.giorno, settimana: piano.oggi.settimana }
     return stato?.giornoCorrente ? { scheda: sc, giorno: stato.giornoCorrente, settimana: stato.settimana } : null
   }, [oggi, schede])
   // Serie e peso in due colonne, come la card dell'esercizio nella scheda;
@@ -194,14 +198,15 @@ export default function InizioPage() {
   const schedaOggi = oggi.tipo === 'scheda' ? schede.find((s) => s.id === oggi.schedaId) : null
   const iniziaGiorno = (giorno) => {
     setScegliGiorno(false)
-    iniziaSessione(schedaOggi, giorno, statoScheda(schedaOggi).settimana)
+    iniziaSessione(schedaOggi, giorno, oggi.settimana || statoScheda(schedaOggi).settimana)
     navigate(routes.allenamento())
   }
   // Già allenato oggi: si può fare anche il prossimo della scheda.
   const iniziaAnche = () => {
     const sc = schede.find((s) => s.id === oggi.anche.schedaId)
-    const stato = statoScheda(sc)
-    iniziaSessione(sc, stato.giornoCorrente, stato.settimana)
+    const giorno = sc?.giorni.find((g) => g.id === oggi.anche.giornoId)
+    if (!giorno) return
+    iniziaSessione(sc, giorno, oggi.anche.settimana)
     navigate(routes.allenamento())
   }
   const MAX_ESERCIZI = 6
@@ -229,19 +234,23 @@ export default function InizioPage() {
     </li>
   )
 
-  // Gli allenamenti saltati e persi della scheda attiva (lib/saltati): quelli
-  // ancora da decidere si chiedono sempre; quelli da recuperare si ricordano
-  // nei giorni in cui ci si allena, non dopo aver già finito.
+  // Gli allenamenti saltati della scheda attiva (lib/saltati): stanno in un
+  // elenco a parte, "Allenamenti da recuperare", e la card resta quella di oggi.
   const schedaSaltati = useMemo(() => schedaAttivaOra(schede), [schede])
-  const saltati = useMemo(() => saltatiPersi(schedaSaltati), [schedaSaltati])
-  const saltatiVisibili = saltati.filter(
-    (x) => !x.stato || (oggi.tipo !== 'fatto' && oggi.tipo !== 'sessione'),
-  )
-  const scegliSaltato = (x, stato) => aggiornaScheda(conScelta(schedaSaltati, x.chiave, stato))
+  const saltati = useMemo(() => saltatiDaRecuperare(schedaSaltati), [schedaSaltati])
+  const [recuperi, setRecuperi] = useState(false)
+  const lasciaPerdere = (x) => aggiornaScheda(conScelta(schedaSaltati, x.chiave, 'tolto'))
   const recupera = (x) => {
+    setRecuperi(false)
     iniziaSessione(schedaSaltati, x.giorno, x.settimana, { recupera: x.chiave })
     navigate(routes.allenamento())
   }
+  const tastoRecuperi = saltati.length > 0 && oggi.tipo !== 'sessione' && (
+    <button className="inizio-secondario inizio-recuperi" onClick={() => setRecuperi(true)}>
+      Allenamenti da recuperare
+      <span className="inizio-recuperi-conta">{saltati.length}</span>
+    </button>
+  )
 
   // --- settimana ---
   // Gli stessi giorni del calendario (classeGiorno): l'anello coi colori dei
@@ -426,6 +435,7 @@ export default function InizioPage() {
               Vedi la scheda
               <IconChevron width={18} height={18} />
             </button>
+            {tastoRecuperi}
             <button className="inizio-secondario" onClick={() => setScegliGiorno(true)}>
               Allenati lo stesso
             </button>
@@ -437,6 +447,7 @@ export default function InizioPage() {
               Inizia allenamento
               <IconChevron width={18} height={18} />
             </button>
+            {tastoRecuperi}
             <button className="inizio-secondario" onClick={() => setScegliGiorno(true)}>
               Fai un allenamento diverso
             </button>
@@ -453,6 +464,7 @@ export default function InizioPage() {
             <IconChevron width={16} height={16} />
           </button>
         )}
+        {!oggi.riposo && !schedaOggi && tastoRecuperi}
         {/* Con la scheda "a mano libera" è fra le scelte di "diverso"/"lo stesso". */}
         {oggi.tipo !== 'sessione' && !schedaOggi && (
           <button className="inizio-libero" onClick={() => navigate(routes.allenamentoLibero())}>
@@ -461,49 +473,47 @@ export default function InizioPage() {
         )}
       </section>
       )}
-      {saltatiVisibili.length > 0 && (
-        <section className="inizio-saltati" aria-label="Allenamenti saltati">
-          {saltatiVisibili.map((x) => (
-            <div key={x.chiave} className="inizio-saltato">
-              <p className="inizio-saltato-testo">
-                {x.stato === 'posticipato' ? (
-                  <>
-                    Da recuperare: <strong>{x.giorno.nome}</strong> · settimana {x.settimana}
-                  </>
-                ) : (
-                  <>
-                    Hai saltato <strong>{x.giorno.nome}</strong> della settimana {x.settimana}. Vuoi
-                    recuperarlo?
-                  </>
-                )}
-              </p>
-              <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                {x.stato === 'posticipato' ? (
-                  <button className="btn btn-accent btn-sm grow" onClick={() => recupera(x)}>
-                    Recuperalo ora
-                  </button>
-                ) : (
-                  <>
-                    <button className="btn btn-accent btn-sm grow" onClick={() => recupera(x)}>
-                      Ora
-                    </button>
-                    <button className="btn btn-sm grow" onClick={() => scegliSaltato(x, 'posticipato')}>
-                      Più avanti
-                    </button>
-                  </>
-                )}
+      {recuperi &&
+        createPortal(
+          <div className="foglio-backdrop" onClick={() => setRecuperi(false)}>
+            <div className="foglio" role="dialog" aria-label="Allenamenti da recuperare" onClick={(e) => e.stopPropagation()}>
+              <div className="foglio-maniglia" aria-hidden="true" />
+              <div className="row" style={{ justifyContent: 'space-between', marginBottom: 6 }}>
+                <h3>Allenamenti da recuperare</h3>
+                <button className="icon-btn" aria-label="Chiudi" onClick={() => setRecuperi(false)}>
+                  <IconClose />
+                </button>
               </div>
-              <TastoConferma
-                etichetta="Lascialo perdere"
-                domanda={`Non ti ricorderò più ${x.giorno.nome} della settimana ${x.settimana}.`}
-                si="Sì, lascia perdere"
-                className="btn btn-ghost btn-sm btn-block"
-                onConferma={() => scegliSaltato(x, 'tolto')}
-              />
+              <p className="muted" style={{ fontSize: 13.5, margin: '0 0 12px', lineHeight: 1.45 }}>
+                Recuperarne uno conta per il giorno in cui l’hai saltato: l’allenamento di oggi non cambia.
+              </p>
+              <div className="stack" style={{ gap: 8 }}>
+                {saltati.length === 0 && <p className="muted">Niente da recuperare.</p>}
+                {saltati.map((x) => (
+                  <div key={x.chiave}>
+                    <button className="menu-voce" onClick={() => recupera(x)}>
+                      <span className="grow" style={{ minWidth: 0 }}>
+                        <span className="menu-voce-nome">{x.giorno.nome}</span>
+                        <span className="menu-voce-desc">
+                          Saltato {GIORNO_SALTATO.format(x.data)} · settimana {x.settimana}
+                        </span>
+                      </span>
+                      <IconChevron className="faint" />
+                    </button>
+                    <TastoConferma
+                      etichetta="Lascialo perdere"
+                      domanda={`Tolgo ${x.giorno.nome} di ${GIORNO_SALTATO.format(x.data)} dall’elenco? Nel calendario resta saltato.`}
+                      si="Sì, lascia perdere"
+                      className="btn btn-ghost btn-sm btn-block"
+                      onConferma={() => lasciaPerdere(x)}
+                    />
+                  </div>
+                ))}
+              </div>
             </div>
-          ))}
-        </section>
-      )}
+          </div>,
+          document.body,
+        )}
       {scegliGiorno &&
         schedaOggi &&
         createPortal(

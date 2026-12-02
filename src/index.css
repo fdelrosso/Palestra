@@ -9689,6 +9689,25 @@ button.commento-foto {
   font-size: 16px;
   font-weight: 700;
 }
+/* "Allenamenti da recuperare" (InizioPage, lib/saltati): nel colore
+   dell'app, col numero in un pallino, per non perderlo fra i tasti grigi. */
+.inizio-secondario.inizio-recuperi {
+  gap: 8px;
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent);
+}
+.inizio-recuperi-conta {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 22px;
+}
 .inizio-libero {
   display: flex;
   align-items: center;
@@ -12845,30 +12864,6 @@ div.chat-scambio-corpo {
   font-size: 11.5px;
   color: var(--muted);
   margin-top: 1px;
-}
-
-/* Gli allenamenti saltati e persi, sotto quello di oggi (pages/InizioPage,
-   lib/saltati): un riquadro tenue col bordo giallo dello sforzo, perché è un
-   promemoria e non la cosa da fare adesso. */
-.inizio-saltati {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 12px;
-}
-.inizio-saltato {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
-  border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--sforzo-giallo) 8%, var(--bg-elev));
-  border: 1px solid color-mix(in srgb, var(--sforzo-giallo) 40%, var(--border));
-}
-.inizio-saltato-testo {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.4;
 }
 
 /* ------------------------------------------------------------- notifiche */

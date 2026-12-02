@@ -53,33 +53,107 @@ test('con i giorni della settimana: allenamenti in ordine sui chip, il resto rip
   const s = scheda({ giorniSettimana: [0, 2, 4], completamenti: [fatto('a', 5)] })
   const p = pianoScheda(s, il(6, 9))
   assert.deepEqual([6, 7, 8, 9, 10, 11, 12].map((g) => cosa(p, g)), ['R', 'B', 'R', 'C', 'R', 'R', 'A'])
-  assert.equal(p.daRecuperare, null)
+  assert.deepEqual(p.saltati, [])
   assert.match(messaggioOggi(s, statoScheda(s), p), /^Oggi riposo · prossimo: B mercoledì/)
 })
 
-test('saltato e oggi riposo: si propone di recuperarlo', () => {
+test('saltato e oggi riposo: oggi resta riposo, il saltato va fra quelli da recuperare', () => {
   const s = scheda({ giorniSettimana: [0, 2, 4], completamenti: [fatto('a', 5)] })
   const p = pianoScheda(s, il(8, 9)) // giovedì: mercoledì B non fatto
   assert.equal(cosa(p, 7), 'B!')
-  assert.equal(p.daRecuperare.id, 'b')
-  assert.equal(
-    messaggioOggi(s, statoScheda(s), p),
-    'Oggi sarebbe riposo, ma potresti recuperare B che hai saltato',
-  )
+  assert.equal(p.oggi.tipo, 'rest')
+  assert.deepEqual(p.saltati.map((x) => [x.giorno.id, x.chiave, x.settimana]), [['b', `${chiaveData(il(7))}:b`, 1]])
+  assert.equal(messaggioOggi(s, statoScheda(s), p), 'Oggi riposo · prossimo: C venerdì')
 })
 
-test('saltato e oggi un altro allenamento: si propone di riprendere da quello', () => {
+test('saltato e oggi un altro allenamento: oggi tocca quello di oggi', () => {
   const s = scheda({ giorniSettimana: [0, 2, 4], completamenti: [fatto('a', 5)] })
   const p = pianoScheda(s, il(9, 9)) // venerdì: in programma C
   assert.equal(p.oggi.giorno.id, 'c')
-  assert.equal(messaggioOggi(s, statoScheda(s), p), 'Oggi C, ma potresti riprendere da B che hai saltato')
+  assert.equal(messaggioOggi(s, statoScheda(s), p), 'C · Sett 1 · Forza')
+  assert.deepEqual(p.saltati.map((x) => x.giorno.id), ['b'])
 })
 
-test('fatto il saltato, il programma riparte da lì', () => {
-  const s = scheda({ giorniSettimana: [0, 2, 4], completamenti: [fatto('a', 5), fatto('b', 9)] })
+test('fatto più tardi nella stessa settimana: vale per il suo giorno, non è saltato', () => {
+  const s = scheda({ giorniSettimana: [0, 2, 4], completamenti: [fatto('a', 5), fatto('b', 8)] })
+  const p = pianoScheda(s, il(9, 9))
+  assert.deepEqual(p.saltati, [])
+  assert.equal(cosa(p, 9), 'C')
+  assert.equal(cosa(p, 12), 'A')
+})
+
+// Il caso dell'utente (2026-12-02): saltato l'ultimo giorno della settimana e
+// già cominciata quella dopo. Prima la Home riproponeva C per sempre.
+test('saltato l\'ultimo della settimana e cominciata la dopo: tocca la settimana nuova, C è da recuperare', () => {
+  const s = scheda({
+    giorniSettimana: [0, 2, 4],
+    completamenti: [fatto('a', 5), fatto('b', 7), fatto('a', 12)], // tutti "settimana 1", come allora
+  })
+  const p = pianoScheda(s, il(14, 9)) // mercoledì 14
+  assert.equal(p.oggi.giorno.id, 'b')
+  assert.equal(p.oggi.settimana, 2)
+  assert.equal(p.settimana, 2)
+  assert.deepEqual(p.saltati.map((x) => [x.giorno.id, x.settimana]), [['c', 1]])
+  // Lunedì 12 era A della settimana 2, fatto: niente saltati lì.
+  assert.equal(cosa(p, 12), '-')
+  // Recuperato C: sparisce dai saltati, e oggi resta B.
+  const r = { ...s, completamenti: [...s.completamenti, { settimana: 1, giornoId: 'c', data: il(13).toISOString(), recupera: p.saltati[0].chiave }] }
+  const q = pianoScheda(r, il(14, 9))
+  assert.deepEqual(q.saltati, [])
+  assert.equal(q.oggi.giorno.id, 'b')
+})
+
+test('allineaAlCalendario: la scheda passa alla settimana di oggi e ci porta gli allenamenti di questa', async () => {
+  const { allineaAlCalendario } = await import('../src/lib/pianoScheda.js')
+  const s = scheda({
+    giorniSettimana: [0, 2, 4],
+    settimanaCorrente: 2,
+    // Settimana 1 (28 set–4 ott) finita; settimana 2: A e B, C saltato; poi A lunedì 12, segnato ancora 2.
+    completamenti: [
+      { settimana: 1, giornoId: 'a', data: new Date(2026, 8, 28, 18).toISOString() },
+      { settimana: 1, giornoId: 'b', data: new Date(2026, 8, 30, 18).toISOString() },
+      { settimana: 1, giornoId: 'c', data: il(2).toISOString() },
+      { ...fatto('a', 5), settimana: 2 },
+      { ...fatto('b', 7), settimana: 2 },
+      { ...fatto('a', 12), settimana: 2 },
+    ],
+  })
+  const a = allineaAlCalendario(s, il(13, 9))
+  assert.equal(a.settimanaCorrente, 3)
+  assert.equal(a.partenza, chiaveData(new Date(2026, 8, 28)))
+  assert.deepEqual(a.completamenti.map((c) => c.settimana), [1, 1, 1, 2, 2, 3])
+  assert.equal(statoScheda(a).giornoCorrente.id, 'b')
+  // Già allineata: non cambia niente (e non si risalva).
+  assert.equal(allineaAlCalendario(a, il(13, 9)), a)
+  // Mai cominciata: niente da scrivere.
+  const nuova = scheda({ giorniSettimana: [0, 2, 4] })
+  assert.equal(allineaAlCalendario(nuova, il(13, 9)), nuova)
+})
+
+test('una settimana intera senza allenarsi: si va avanti lo stesso, e i suoi sono saltati', () => {
+  const s = scheda({ giorniSettimana: [0, 2, 4], completamenti: [fatto('a', 5), fatto('b', 7), fatto('c', 9)] })
+  const p = pianoScheda(s, il(19, 9)) // lunedì 19: la settimana 12-18 non si è fatto niente
+  assert.equal(p.oggi.giorno.id, 'a')
+  assert.equal(p.oggi.settimana, 3)
+  assert.deepEqual(p.saltati.map((x) => x.giorno.id), ['a', 'b', 'c'])
+})
+
+test('finita la settimana in anticipo si può già cominciare la dopo', () => {
+  // A B C lun-mer, poi A giovedì: è l'A della settimana 2, e lunedì 12 resta libero.
+  const s = scheda({ giorniSettimana: [0, 2, 4], completamenti: [fatto('a', 5), fatto('b', 6), fatto('c', 7), { ...fatto('a', 8), settimana: 2 }] })
   const p = pianoScheda(s, il(10, 9))
-  assert.equal(p.daRecuperare, null)
-  assert.equal(cosa(p, 12), 'C')
+  assert.deepEqual(p.saltati, [])
+  assert.equal(p.previsto(il(12)).anticipato, true)
+  assert.equal(cosa(p, 14), 'B')
+})
+
+test('conSettimana: "riparti dalla 3" vale da questa settimana', async () => {
+  const { conSettimana } = await import('../src/lib/pianoScheda.js')
+  const s = conSettimana(scheda({ giorniSettimana: [0, 2, 4], completamenti: [fatto('a', 5)] }), 3, il(14, 9))
+  assert.equal(s.settimanaCorrente, 3)
+  const p = pianoScheda(s, il(14, 9))
+  assert.equal(p.settimana, 3)
+  assert.equal(cosa(p, 12), 'A!')
 })
 
 test('senza chip vale la sequenza della scheda, con i suoi Rest', () => {
@@ -91,7 +165,7 @@ test('senza chip vale la sequenza della scheda, con i suoi Rest', () => {
 test('mai cominciata: il programma parte oggi e non c’è niente di saltato', () => {
   const s = scheda({ giorniSettimana: [0, 2, 4] })
   const p = pianoScheda(s, il(7, 9)) // creata giovedì 1, oggi mercoledì
-  assert.equal(p.daRecuperare, null)
+  assert.deepEqual(p.saltati, [])
   assert.equal(p.oggi.giorno.id, 'a')
   assert.equal(cosa(p, 5), '-')
 })
@@ -122,7 +196,7 @@ test('iniziaIl: il programma comincia quel giorno, senza saltati prima', () => {
   const iso = (g) => chiaveData(il(g))
   const fra = pianoScheda(scheda({ iniziaIl: iso(8) }), il(3))
   assert.equal(fra.oggi, null)
-  assert.equal(fra.daRecuperare, null)
+  assert.deepEqual(fra.saltati, [])
   assert.equal(chiaveData(fra.daIniziare), iso(8))
   assert.equal(cosa(fra, 7), '-')
   assert.notEqual(cosa(fra, 8), '-')
@@ -130,7 +204,7 @@ test('iniziaIl: il programma comincia quel giorno, senza saltati prima', () => {
   // Già passato: si comincia da oggi, come senza.
   const passato = pianoScheda(scheda({ iniziaIl: iso(1) }), il(3))
   assert.equal(passato.daIniziare, null)
-  assert.equal(passato.daRecuperare, null)
+  assert.deepEqual(passato.saltati, [])
   assert.notEqual(passato.oggi, null)
   // Allenato prima del giorno: non toglie niente, si parte comunque da A.
   const prima = scheda({ iniziaIl: iso(8), completamenti: [fatto('a', 2)] })
@@ -239,9 +313,9 @@ test('saltato C, fatto D e poi ricominciato da A: C è perso, si va avanti con B
   assert.equal(st.giornoCorrente.id, 'b')
   assert.equal(st.fattiSettimana, 1)
   assert.equal(st.settimanaCompletata, false)
-  // Il calendario riparte da A, senza più nessun recupero di C.
+  // Il calendario va avanti: B, C, D; C del giro prima è fra i saltati.
   const p = pianoScheda(s, il(6, 9))
-  assert.equal(p.daRecuperare, null)
+  assert.deepEqual(p.saltati.map((x) => x.giorno.id), ['c'])
   assert.deepEqual([6, 7, 8].map((g) => cosa(p, g)), ['B', 'C', 'D'])
   assert.doesNotMatch(messaggioOggi(s, st, p) || '', /saltato/)
 
@@ -280,11 +354,11 @@ test('un giorno ×2 prende due allenamenti di fila', () => {
   assert.equal(messaggioOggi(s, statoScheda(s), p), 'A + B · Sett 1 · Forza')
 })
 
-test('fatto solo il primo del doppio: il secondo scivola, non è saltato', () => {
+test('fatto solo il primo del doppio: il secondo è saltato, il programma non scivola', () => {
   const s = scheda({ giorni: [A, B, C, D], giorniSettimana: [0, 2, 4], doppi: [0], completamenti: [fatto('a', 5)] })
   const p = pianoScheda(s, il(6, 9))
-  assert.equal(p.daRecuperare, null)
-  assert.deepEqual([7, 9, 12].map((g) => doppio(p, g)), ['B', 'C', 'D + A'])
+  assert.deepEqual(p.saltati.map((x) => x.giorno.id), ['b'])
+  assert.deepEqual([7, 9, 12].map((g) => doppio(p, g)), ['C', 'D', 'A + B'])
 })
 
 test('un doppio a fine scheda prende solo quello che resta', () => {
@@ -382,7 +456,7 @@ test('un allenamento libero al posto di B: B conta come fatto, niente saltato; t
   })
   const p = pianoScheda(s, il(8, 9)) // giovedì
   assert.equal(cosa(p, 7), '-')
-  assert.equal(p.daRecuperare, null)
+  assert.deepEqual(p.saltati, [])
   assert.equal(statoScheda(s).giornoCorrente.id, 'c')
   assert.equal(isCompletato(s, 1, 'b'), true)
   assert.equal(cosa(p, 9), 'C')

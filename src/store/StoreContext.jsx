@@ -18,6 +18,7 @@ import { creaSessione, riepilogoSessione } from '../lib/session'
 import { conRecord } from '../lib/recap'
 import { storicoCarichi } from '../lib/carico'
 import { avanzaSeFinita, riapriSeTolto, senzaSostituto } from '../lib/progression'
+import { allineaAlCalendario, schedaAttivaOra } from '../lib/pianoScheda'
 import { chiaviUtente } from '../lib/utenti'
 import { riprovaMediaInSospeso } from '../lib/media'
 import { chiaveAllenamento } from '../lib/fotoAllenamento'
@@ -331,7 +332,13 @@ export function StoreProvider({ userId, palestraId = null, modoPt = false, soloP
         // Le schede rimaste ferme a settimana finita (quando si avanzava col
         // tasto) vanno avanti ora; l'istantanea resta quella letta, cosi' il
         // passo arriva anche al server.
-        setSchede(norm.map(avanzaSeFinita))
+        // E la scheda attiva col calendario (lib/pianoScheda): passata la
+        // settimana si va avanti anche con un allenamento saltato, e `partenza`
+        // si scrive una volta. Solo lei: le altre ferme da mesi resterebbero
+        // a fine scheda; ci pensa la prossima lettura quando diventa attiva.
+        const avanti = norm.map(avanzaSeFinita)
+        const attiva = schedaAttivaOra(avanti)
+        setSchede(avanti.map((x) => (x === attiva ? allineaAlCalendario(x) : x)))
         istantaneaSchede.current = istantaneaDi(senzaStoria(norm))
         // ⚠️ Coi record rifatti, come all'apertura: il database riordina le
         // chiavi del json, e i record letti sembrerebbero diversi da quelli

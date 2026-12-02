@@ -9,8 +9,6 @@ import {
   segnaCompletato,
   annullaCompletato,
   avanzaSeFinita,
-  impostaSettimana,
-  avanzaSettimana,
 } from '../lib/progression'
 import { conGiorno, nuovoEsercizio, nuovoId, riprendi, schemaVuoto, termina } from '../data/model'
 import { GRUPPI, gruppoDi } from '../lib/muscoli'
@@ -33,7 +31,7 @@ import ScadenzaScheda from '../components/ScadenzaScheda'
 import AllungaScheda from '../components/AllungaScheda'
 import EliminaScheda from '../components/EliminaScheda'
 import RiattivaScheda from '../components/RiattivaScheda'
-import { schedaAttivaOra } from '../lib/pianoScheda'
+import { conSettimana, schedaAttivaOra } from '../lib/pianoScheda'
 import useTrascinaLista from '../hooks/useTrascinaLista'
 import { normalizzaNome } from '../lib/eserciziLibreria'
 
@@ -132,7 +130,7 @@ export default function SchedaPage({ id, giorno: giornoDaAprire = null }) {
   }
   // Cambiare davvero settimana (il PT dice "riparti dalla 3"): solo a richiesta.
   const passaAVista = () => {
-    aggiornaScheda(impostaSettimana(scheda, settimana))
+    aggiornaScheda(conSettimana(scheda, settimana))
     setVista(null)
   }
   // `data`: quando è stato fatto, se segnato a mano ('YYYY-MM-DD'); oggi se manca.
@@ -436,7 +434,7 @@ export default function SchedaPage({ id, giorno: giornoDaAprire = null }) {
           <button
             className="btn btn-accent btn-lg btn-block"
             style={{ marginTop: 16 }}
-            onClick={() => aggiornaScheda(avanzaSettimana(scheda))}
+            onClick={() => aggiornaScheda(conSettimana(scheda, scheda.settimanaCorrente + 1))}
           >
             Vai alla settimana {settimana + 1}
           </button>
