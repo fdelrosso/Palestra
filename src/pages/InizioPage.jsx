@@ -246,8 +246,9 @@ export default function InizioPage() {
     navigate(routes.allenamento())
   }
   const tastoRecuperi = saltati.length > 0 && oggi.tipo !== 'sessione' && (
-    <button className="inizio-secondario" onClick={() => setRecuperi(true)}>
-      Allenamenti da recuperare ({saltati.length})
+    <button className="inizio-secondario inizio-recuperi" onClick={() => setRecuperi(true)}>
+      Allenamenti da recuperare
+      <span className="inizio-recuperi-conta">{saltati.length}</span>
     </button>
   )
 

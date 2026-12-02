@@ -9689,6 +9689,26 @@ button.commento-foto {
   font-size: 16px;
   font-weight: 700;
 }
+/* "Allenamenti da recuperare" (InizioPage, lib/saltati): giallo come i
+   saltati nel calendario, col numero in un pallino, per non perderlo fra i
+   tasti grigi. */
+.inizio-secondario.inizio-recuperi {
+  gap: 8px;
+  border-color: color-mix(in srgb, var(--sforzo-giallo) 70%, var(--border));
+  background: color-mix(in srgb, var(--sforzo-giallo) 16%, transparent);
+  color: var(--text);
+}
+.inizio-recuperi-conta {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--sforzo-giallo);
+  color: #1a1a1a;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 22px;
+}
 .inizio-libero {
   display: flex;
   align-items: center;
