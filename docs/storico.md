@@ -8,6 +8,17 @@
 
 ---
 
+**Tornata 184ª** (2026-12-02, `ciusbe` su `main` su richiesta dell'utente — 809 test verdi, lint
+come prima, build ok. Niente database, niente APK.)
+**Il foglio "Allenamenti da recuperare" ridisegnato.** All'utente non piaceva: voci senza
+l'icona del giorno che ha nelle altre schermate, e un tasto "Lascialo perdere" sotto ogni card.
+Decisioni dell'utente: il riquadro del giorno come nella Scheda (ora `components/IconaGiorno`,
+lo stesso in tutte e due), la settimana accanto al nome e non sotto, una ✕ che sembri un tasto
+dentro la riga, e toccando un saltato lo si **apre per vedere com'è** invece di avviarlo
+(esercizi come nella Scheda, "Recupera" in fondo). La prima ✕ era una `.icon-btn` messa in
+posizione con `transform`: il `:active` di `.icon-btn` sostituisce il transform, la ✕ scendeva
+sotto il dito e il tocco andava a vuoto. Ora la riga è una card flex e la ✕ ha il suo stile.
+
 **Tornata 183ª** (2026-12-02, `ospite` su `main` su richiesta dell'utente — 809 test verdi, lint
 come prima, build ok. Niente database, niente APK.)
 **Il programma della scheda segue il calendario.** Il caso dell'utente: saltato l'ultimo giorno
