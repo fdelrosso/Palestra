@@ -8,6 +8,14 @@
 
 ---
 
+**Tornata 185ª** (2026-12-03, `ospite` su `main` su richiesta dell'utente — 809 test verdi, lint
+come prima. Niente database, niente APK.)
+**Il giorno aperto nel foglio dei recuperi, sistemato.** Gli esercizi si vedevano scorrere sotto
+il tasto "Recupera": in un contenitore che scorre lo sticky si ferma al bordo interno del suo
+padding, e il foglio ha 22px (+ safe area) sotto. Ora quel foglio non ha padding sotto (lo spazio
+per il fondo del telefono lo ha già il tasto). Su richiesta dell'utente anche il nome del giorno
+(freccia, nome, settimana, data, ✕) resta fermo in cima: `top: -10px` per lo stesso motivo.
+
 **Tornata 184ª** (2026-12-02, `ciusbe` su `main` su richiesta dell'utente — 809 test verdi, lint
 come prima, build ok. Niente database, niente APK.)
 **Il foglio "Allenamenti da recuperare" ridisegnato.** All'utente non piaceva: voci senza

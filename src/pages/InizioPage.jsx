@@ -492,7 +492,7 @@ export default function InizioPage() {
                 // Il giorno aperto: com'è, in sola lettura come nella Scheda, e
                 // in fondo il tasto per recuperarlo.
                 <>
-                  <div className="row" style={{ gap: 10, marginBottom: 12 }}>
+                  <div className="row recupero-testa" style={{ gap: 10 }}>
                     <button className="icon-btn" aria-label="Torna all’elenco" onClick={() => setAperto(null)}>
                       <IconBack />
                     </button>
