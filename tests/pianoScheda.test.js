@@ -465,3 +465,14 @@ test('un allenamento libero al posto di B: B conta come fatto, niente saltato; t
   assert.equal(cosa(pianoScheda(via, il(8, 9)), 7), 'B!')
   assert.equal(statoScheda(via).giornoCorrente.id, 'b')
 })
+
+// Il caso dell'utente (2026-12-04): saltato B mercoledì, recuperato giovedì
+// dall'elenco. È della settimana in corso: deve contare come fatto in questa.
+test('recupero di un saltato della settimana in corso: conta fatto in questa settimana', () => {
+  const s = scheda({ giorniSettimana: [0, 2, 4], completamenti: [fatto('a', 5)] })
+  const [x] = pianoScheda(s, il(8, 9)).saltati
+  assert.deepEqual([x.giorno.id, x.settimana], ['b', 1])
+  const r = { ...s, completamenti: [...s.completamenti, { settimana: x.settimana, giornoId: 'b', data: il(8).toISOString(), recupera: x.chiave }] }
+  assert.equal(statoScheda(r).giornoCorrente.id, 'c')
+  assert.deepEqual(pianoScheda(r, il(9, 9)).saltati, [])
+})

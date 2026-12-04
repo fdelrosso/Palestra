@@ -80,14 +80,16 @@ export function completamentoDi(scheda, settimana, giornoId) {
  *   - A B, poi A   → senza buchi è solo una ripetizione: tocca sempre C.
  * Senza giri nuovi è esattamente la regola di sempre.
  *
- * ⚠️ I RECUPERI (completamenti con `recupera`, lib/saltati) non contano: sono
- * l'allenamento di un giro già chiuso, fatto dopo. Se contassero, recuperare
- * C la settimana dopo segnerebbe fatto anche il C di questa.
+ * I RECUPERI (completamenti con `recupera`, lib/saltati) contano come gli
+ * altri: sono salvati con la settimana del posto saltato, quindi un recupero
+ * della settimana scorsa chiude quella e non tocca questa. ⚠️ Prima erano
+ * esclusi sempre, e recuperare giovedì il mercoledì saltato della stessa settimana lo
+ * lasciava "da fare" in questa settimana.
  */
 export function giroInCorso(scheda, settimana, workout = giorniWorkout(scheda)) {
   const posto = new Map(workout.map((g, i) => [g.id, i]))
   const fatti = (conSostituiti(scheda).completamenti || [])
-    .filter((c) => c.settimana === settimana && posto.has(c.giornoId) && !c.recupera && !primaDellInizio(scheda, c))
+    .filter((c) => c.settimana === settimana && posto.has(c.giornoId) && !primaDellInizio(scheda, c))
     .map((c, k) => ({ c, k, t: new Date(c.data || 0).getTime() || 0 }))
     // In ordine di data; a parità (o senza data) vale l'ordine in cui sono stati salvati.
     .sort((a, b) => a.t - b.t || a.k - b.k)
