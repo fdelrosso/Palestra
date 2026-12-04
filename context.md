@@ -15,7 +15,11 @@
 > | [docs/roadmap.md](docs/roadmap.md) | cosa viene dopo, e cosa si è deciso di non fare adesso |
 > | [docs/risposte-utente.md](docs/risposte-utente.md) | l'utente ha già chiesto qualcosa di simile: la risposta deve tornare **uguale** |
 >
-> Ultimo aggiornamento: 2026-12-03 (185ª tornata, `ospite` su `main` su richiesta dell'utente:
+> Ultimo aggiornamento: 2026-12-04 (186ª tornata, `ciusbe` su `main` su richiesta dell'utente:
+> **i recuperi contano nella loro settimana** — recuperato giovedì il mercoledì saltato della
+> stessa settimana, la Scheda lo dava ancora da fare. Niente database, niente APK).
+>
+> Prima, 185ª tornata (2026-12-03, `ospite` su `main` su richiesta dell'utente:
 > **il giorno aperto nel foglio dei recuperi** — gli esercizi non scorrono più sotto il tasto
 > "Recupera" in fondo, e il nome del giorno resta fermo in cima mentre si scorre. Solo CSS.
 > Niente database, niente APK).
@@ -646,6 +650,7 @@ settimanale, diario, preferenze) · privacy, termini e consensi · riscaldamento
 giorno · scheda e progressi (pesi e pallini di ogni settimana) in PDF o Excel.
 
 **Le ultime tornate** (per esteso in docs/storico.md):
+- **186ª** (2026-12-04, `ciusbe` → `main`): lib/progression `giroInCorso` non scarta più i completamenti con `recupera` (sono già salvati con la settimana del posto saltato). Prova: tests/pianoScheda, "recupero di un saltato della settimana in corso".
 - **185ª** (2026-12-03, `ospite` → `main`): `.recupero-cta` sticky in fondo e `.recupero-testa` sticky in cima nel foglio dei recuperi. ⚠️ Lo sticky si ferma al bordo interno del padding del foglio: `.foglio:has(> .recupero-cta)` senza padding sotto, `.recupero-testa` con `top: -10px` (il padding sopra).
 - **184ª** (2026-12-02, `ciusbe` → `main`): foglio dei recuperi in InizioPage: `.recupero` (card flex: `.recupero-voce` apre il giorno, `.recupero-x` tonda — non `.icon-btn`, il cui `:active` usa transform), stato `aperto` → `EserciziGiorno` + `.recupero-cta` sticky; `chiudiRecuperi` azzera tutto. `components/IconaGiorno` (`gruppiDelGiorno` + il `.day-dot` tinto) tolto da SchedaPage e usato in entrambe.
 - **183ª** (2026-12-02, `ospite` → `main`): programma sul calendario. lib/pianoScheda `calendario()` (interno: giorno per giorno da `partenzaDi`, posti `{ n, giorno, giro, chiave 'AAAA-MM-GG:<giornoId>', fatto }`, ogni completamento al primo posto libero del suo giorno nel giro della sua data, o nel giro dopo se il suo è finito; `recupera` = chiave), `pianoScheda` → `oggi`, `settimana`, `saltati`, `finita` (via `daRecuperare`), `storicoProgramma` rifatto sopra, `allineaAlCalendario` (StoreContext al caricamento, solo `schedaAttivaOra`), `conSettimana` (SchedaPage). lib/saltati `saltatiDaRecuperare`. lib/oggi `cosaOggi` dà `settimana` e `anche.settimana`, `finita` anche a calendario passato. InizioPage `.inizio-recuperi` + foglio; GiornoProgramma: "Recupera" fa un recupero vero. Prove: tests/pianoScheda, saltati, oggi.
@@ -2230,8 +2235,8 @@ spostato un componente → hard reload e/o riavvio del dev server.
   dispositivo. `lib/scambi.js` mette in fila condivisioni ed effimeri coi messaggi (`scambiCon`).
 - `lib/saltati.js` (60ª, rifatto 183ª) — `saltatiDaRecuperare`: i `saltati` di pianoScheda degli
   ultimi 21 giorni, meno quelli lasciati perdere (`Scheda.saltati[chiave].stato === 'tolto'`,
-  `conScelta`). Farlo è un recupero: `recupera` = la chiave sul completamento, ignorato da
-  giroInCorso. Home: "Allenamenti da recuperare". Prove: tests/saltati.test.js.
+  `conScelta`). Farlo è un recupero: `recupera` = la chiave sul completamento, salvato con la
+  settimana del posto saltato; dalla 186ª giroInCorso lo conta in quella settimana. Home: "Allenamenti da recuperare". Prove: tests/saltati.test.js.
 - `lib/notifiche.js` + `hooks/useNotificheNuove.js` + `pages/NotifichePage.jsx` (60ª) — mi piace e
   commenti raggruppati per post dal database (`notifiche_interazioni`), "da vedere" dopo l'ultima
   apertura (`notifiche_lette`): il numero rosso sulla voce Profilo della barra.

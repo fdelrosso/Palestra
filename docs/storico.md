@@ -8,6 +8,14 @@
 
 ---
 
+**Tornata 186ª** (2026-12-04, `ciusbe` su `main` su richiesta dell'utente — 810 test verdi, lint
+come prima. Niente database, niente APK.)
+**I recuperi contano nella loro settimana.** L'utente ha recuperato giovedì 3 il "Spalle e
+Richiami" saltato mercoledì 2, e la Scheda glielo dava ancora da fare nella settimana 7. Nel
+database era giusto (settimana 7, `recupera` = la chiave del 2): era `giroInCorso` a scartare
+sempre i recuperi, pensando a quelli di un giro già chiuso. Ma un recupero si salva con la
+settimana del posto saltato, quindi contarlo non tocca mai la settimana dopo. Tolto il filtro.
+
 **Tornata 185ª** (2026-12-03, `ospite` su `main` su richiesta dell'utente — 809 test verdi, lint
 come prima. Niente database, niente APK.)
 **Il giorno aperto nel foglio dei recuperi, sistemato.** Gli esercizi si vedevano scorrere sotto
